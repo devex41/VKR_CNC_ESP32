@@ -1,0 +1,4 @@
+# Тик FreeRTOS 1 кГц - нужен для периода опроса 1 мс
+CONFIG_FREERTOS_HZ=1000
+# printf с double требует чуть больше стека
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096
