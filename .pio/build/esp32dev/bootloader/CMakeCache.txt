@@ -270,7 +270,7 @@ LEGACY_INCLUDE_COMMON_HEADERS:UNINITIALIZED=
 PROJECT_SOURCE_DIR:UNINITIALIZED=c:\Users\user\Desktop\Projects\VKR_CNC_ESP32
 
 //No help, variable specified on the command line.
-PYTHON:UNINITIALIZED=C:\Users\user\.platformio\penv\.espidf-5.5.4\Scripts\python.exe
+PYTHON:UNINITIALIZED=C:\Users\user\.platformio\penv\.espidf-5.5.6\Scripts\python.exe
 
 //No help, variable specified on the command line.
 PYTHON_DEPS_CHECKED:UNINITIALIZED=1

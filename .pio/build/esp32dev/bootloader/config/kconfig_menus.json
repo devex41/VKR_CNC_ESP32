@@ -1953,6 +1953,16 @@
         "children": [],
         "depends_on": null,
         "help": null,
+        "id": "SOC_MEMSPI_ENCRYPTION_ALIGNMENT",
+        "name": "SOC_MEMSPI_ENCRYPTION_ALIGNMENT",
+        "range": null,
+        "title": null,
+        "type": "int"
+    },
+    {
+        "children": [],
+        "depends_on": null,
+        "help": null,
         "id": "SOC_SHA_SUPPORT_PARALLEL_ENG",
         "name": "SOC_SHA_SUPPORT_PARALLEL_ENG",
         "range": null,
@@ -2756,7 +2766,7 @@
                 ],
                 "depends_on": null,
                 "help": "Select the way the application is built.\n\nBy default, the application is built as a binary file in a format compatible with\nthe ESP-IDF bootloader. In addition to this application, 2nd stage bootloader is\nalso built. Application and bootloader binaries can be written into flash and\nloaded/executed from there.\n\nAnother option, useful for only very small and limited applications, is to only link\nthe .elf file of the application, such that it can be loaded directly into RAM over\nJTAG or UART. Note that since IRAM and DRAM sizes are very limited, it is not possible\nto build any complex application this way. However for some kinds of testing and debugging,\nthis option may provide faster iterations, since the application does not need to be\nwritten into flash.\n\nNote: when APP_BUILD_TYPE_RAM is selected and loaded with JTAG, ESP-IDF does not contain\nall the startup code required to initialize the CPUs and ROM memory (data/bss).\nTherefore it is necessary to execute a bit of ROM code prior to executing the application.\nA gdbinit file may look as follows (for ESP32):\n\n    # Connect to a running instance of OpenOCD\n    target remote :3333\n    # Reset and halt the target\n    mon reset halt\n    # Run to a specific point in ROM code,\n    #  where most of initialization is complete.\n    thb *0x40007d54\n    c\n    # Load the application into RAM\n    load\n    # Run till app_main\n    tb app_main\n    c\n\nExecute this gdbinit file as follows:\n\n    xtensa-esp32-elf-gdb build/app-name.elf -x gdbinit\n\nExample gdbinit files for other targets can be found in tools/test_apps/system/gdb_loadable_elf/\n\nWhen loading the BIN with UART, the ROM will jump to ram and run the app after finishing the ROM\nstartup code, so there's no additional startup initialization required. You can use the\n`load_ram` in esptool.py to load the generated .bin file into ram and execute.\n\nExample:\n    esptool.py --chip {chip} -p {port} -b {baud} --no-stub load_ram {app.bin}\n\nRecommended sdkconfig.defaults for building loadable ELF files is as follows.\nCONFIG_APP_BUILD_TYPE_RAM is required, other options help reduce application\nmemory footprint.\n\n    CONFIG_APP_BUILD_TYPE_RAM=y\n    CONFIG_VFS_SUPPORT_TERMIOS=\n    CONFIG_LIBC_NEWLIB_NANO_FORMAT=y\n    CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y\n    CONFIG_ESP_DEBUG_STUBS_ENABLE=\n    CONFIG_ESP_ERR_TO_NAME_LOOKUP=",
-                "id": "build-type-application-build-type-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-180",
+                "id": "build-type-application-build-type-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-178",
                 "name": "APP_BUILD_TYPE",
                 "title": "Application build type",
                 "type": "choice"
@@ -2853,7 +2863,7 @@
             }
         ],
         "depends_on": null,
-        "id": "build-type-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-178",
+        "id": "build-type-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-176",
         "title": "Build type",
         "type": "menu"
     },
@@ -2909,7 +2919,7 @@
                                     {
                                         "children": [],
                                         "depends_on": "BOOTLOADER_APP_ANTI_ROLLBACK",
-                                        "help": "The size of the efuse secure version field.\nIts length is limited to 32 bits for ESP32 and 16 bits for ESP32-S2.\nThis determines how many times the security version can be increased.",
+                                        "help": "The size of the efuse secure version field.\nIts length is limited to 32 bits for ESP32, 4 bits for ESP32-C2,\n9 bits for ESP32-C5, and 16 bits for other targets.\nThis determines how many times the security version can be increased.",
                                         "id": "BOOTLOADER_APP_SEC_VER_SIZE_EFUSE_FIELD",
                                         "name": "BOOTLOADER_APP_SEC_VER_SIZE_EFUSE_FIELD",
                                         "range": null,
@@ -2977,7 +2987,7 @@
                                         "type": "int"
                                     }
                                 ],
-                                "depends_on": "BOOTLOADER_RECOVERY_ENABLE",
+                                "depends_on": "BOOTLOADER_RECOVERY_ENABLE && SOC_BOOTLOADER_ANTI_ROLLBACK_SUPPORTED",
                                 "help": "This option prevents rollback to previous bootloader image with lower security version.",
                                 "id": "BOOTLOADER_ANTI_ROLLBACK_ENABLE",
                                 "name": "BOOTLOADER_ANTI_ROLLBACK_ENABLE",
@@ -3759,6 +3769,16 @@
             },
             {
                 "children": [],
+                "depends_on": null,
+                "help": null,
+                "id": "SECURE_BOOT_V2_ECDSA_INSECURE",
+                "name": "SECURE_BOOT_V2_ECDSA_INSECURE",
+                "range": null,
+                "title": null,
+                "type": "bool"
+            },
+            {
+                "children": [],
                 "depends_on": "SOC_SECURE_BOOT_V1",
                 "help": null,
                 "id": "SECURE_BOOT_V1_SUPPORTED",
@@ -3841,7 +3861,7 @@
                     },
                     {
                         "children": [],
-                        "depends_on": "SECURE_BOOT_V2_ECC_SUPPORTED && (SECURE_SIGNED_APPS_NO_SECURE_BOOT || SECURE_BOOT_V2_ENABLED) && <choice SECURE_SIGNED_APPS_SCHEME>",
+                        "depends_on": "SECURE_BOOT_V2_ECC_SUPPORTED && (SECURE_SIGNED_APPS_NO_SECURE_BOOT || SECURE_BOOT_V2_ENABLED) && (!SECURE_BOOT_V2_ENABLED || !SECURE_BOOT_V2_ECDSA_INSECURE || SECURE_BOOT_V2_FORCE_ENABLE_ECDSA) && <choice SECURE_SIGNED_APPS_SCHEME>",
                         "help": "For Secure boot V2 (e.g., ESP32-C2 SoC), appends ECDSA based signature block to the application.\nRefer to documentation before enabling.",
                         "id": "SECURE_SIGNED_APPS_ECDSA_V2_SCHEME",
                         "name": "SECURE_SIGNED_APPS_ECDSA_V2_SCHEME",
@@ -3852,7 +3872,7 @@
                 ],
                 "depends_on": "SECURE_BOOT || SECURE_SIGNED_APPS_NO_SECURE_BOOT",
                 "help": "Select the Secure App signing scheme. Depends on the Chip Revision.\nThere are two secure boot versions:\n\n1. Secure boot V1\n    - Legacy custom secure boot scheme. Supported in ESP32 SoC.\n\n2. Secure boot V2\n    - RSA based secure boot scheme.\n      Supported in ESP32-ECO3 (ESP32 Chip Revision 3 onwards), ESP32-S2, ESP32-C3, ESP32-S3 SoCs.\n\n    - ECDSA based secure boot scheme. Supported in ESP32-C2 SoC.",
-                "id": "security-features-app-signing-scheme-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-508",
+                "id": "security-features-app-signing-scheme-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-520",
                 "name": "SECURE_SIGNED_APPS_SCHEME",
                 "title": "App Signing Scheme",
                 "type": "choice"
@@ -3881,7 +3901,7 @@
                     },
                     {
                         "children": [],
-                        "depends_on": "SECURE_SIGNED_APPS_ECDSA_V2_SCHEME && SOC_ECDSA_SUPPORT_CURVE_P384 && <choice SECURE_BOOT_ECDSA_KEY_LEN_SIZE>",
+                        "depends_on": "SECURE_SIGNED_APPS_ECDSA_V2_SCHEME && SOC_ECDSA_SUPPORT_CURVE_P384 && !ESP32P4_SELECTS_REV_LESS_V3 && <choice SECURE_BOOT_ECDSA_KEY_LEN_SIZE>",
                         "help": null,
                         "id": "SECURE_BOOT_ECDSA_KEY_LEN_384_BITS",
                         "name": "SECURE_BOOT_ECDSA_KEY_LEN_384_BITS",
@@ -3892,10 +3912,30 @@
                 ],
                 "depends_on": "SECURE_SIGNED_APPS_ECDSA_V2_SCHEME",
                 "help": "Select the ECDSA key size. Three key sizes are supported depending upon on the target:\n\n- 192 bit key using NISTP192 curve\n- 256 bit key using NISTP256 curve (Recommended)\n- 384 bit key using NISTP384 curve (Recommended)\n\nThe advantage of using 384 and 256 bit keys is the extra randomness which makes it difficult to be\nbruteforced compared to 192 bit key.\nAt present, both key sizes are practically implausible to bruteforce.",
-                "id": "security-features-ecdsa-key-size-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-551",
+                "id": "security-features-ecdsa-key-size-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-567",
                 "name": "SECURE_BOOT_ECDSA_KEY_LEN_SIZE",
                 "title": "ECDSA key size",
                 "type": "choice"
+            },
+            {
+                "children": [],
+                "depends_on": null,
+                "help": "Length in bytes of the application image digest used by Secure Boot V2.\nKept in sync with ESP_SECURE_BOOT_DIGEST_LEN in esp_secure_boot.h, and\nusable from linker scripts and from components that cannot depend on\nbootloader_support.",
+                "id": "SECURE_BOOT_IMAGE_DIGEST_LEN",
+                "name": "SECURE_BOOT_IMAGE_DIGEST_LEN",
+                "range": null,
+                "title": null,
+                "type": "int"
+            },
+            {
+                "children": [],
+                "depends_on": null,
+                "help": "Number of bytes that must be left untouched at the end of RTC/LP RAM for\nthe ROM secure boot fast wake up feature, which stores the digest of the\nverified application image there and re-checks it on deep sleep wake up.\nZero when the feature is not applicable, so that consumers can subtract\nthis value unconditionally.",
+                "id": "SECURE_BOOT_ROM_FAST_WAKE_RESERVE_SIZE",
+                "name": "SECURE_BOOT_ROM_FAST_WAKE_RESERVE_SIZE",
+                "range": null,
+                "title": null,
+                "type": "int"
             },
             {
                 "children": [],
@@ -3944,7 +3984,7 @@
                         ],
                         "depends_on": "SECURE_BOOT",
                         "help": "Select the Secure Boot Version. Depends on the Chip Revision.\nSecure Boot V2 is the new RSA / ECDSA based secure boot scheme.\n\n    - RSA based scheme is supported in ESP32 (Revision 3 onwards), ESP32-S2, ESP32-C3 (ECO3), ESP32-S3.\n    - ECDSA based scheme is supported in ESP32-C2 SoC.\n\nPlease note that, RSA or ECDSA secure boot is property of specific SoC based on its HW design, supported\ncrypto accelerators, die-size, cost and similar parameters. Please note that RSA scheme has requirement\nfor bigger key sizes but at the same time it is comparatively faster than ECDSA verification.\n\nSecure Boot V1 is the AES based (custom) secure boot scheme supported in ESP32 SoC.",
-                        "id": "security-features-enable-hardware-secure-boot-in-bootloader-read-docs-first--select-secure-boot-version-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-621",
+                        "id": "security-features-enable-hardware-secure-boot-in-bootloader-read-docs-first--select-secure-boot-version-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-660",
                         "name": "SECURE_BOOT_VERSION",
                         "title": "Select secure boot version",
                         "type": "choice"
@@ -3983,7 +4023,7 @@
                 ],
                 "depends_on": "SECURE_BOOT_V1_ENABLED",
                 "help": null,
-                "id": "security-features-secure-bootloader-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-654",
+                "id": "security-features-secure-bootloader-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-693",
                 "name": "SECURE_BOOTLOADER_MODE",
                 "title": "Secure bootloader mode",
                 "type": "choice"
@@ -3993,7 +4033,7 @@
                     {
                         "children": [],
                         "depends_on": "SECURE_BOOT_BUILD_SIGNED_BINARIES",
-                        "help": "Path to the key file used to sign app images.\n\nKey file is an ECDSA private key (NIST256p curve) in PEM format for Secure Boot V1.\nKey file is an RSA private key in PEM format for Secure Boot V2.\n\nPath is evaluated relative to the project directory.\n\nYou can generate a new signing key by running the following command:\nespsecure.py generate_signing_key secure_boot_signing_key.pem\n\nSee the Secure Boot section of the ESP-IDF Programmer's Guide for this version for details.",
+                        "help": "Path to the key file used to sign app images.\n\nKey file is an ECDSA private key (NIST256p curve) in PEM format for Secure Boot V1.\nKey file is an RSA private key in PEM format for Secure Boot V2 (RSA scheme).\nKey file is an ECDSA private key (NIST 192p, 256p or 384p) in PEM format for Secure Boot V2 (ECDSA scheme).\n\nPath is evaluated relative to the project directory.\n\nYou can generate a new signing key by running the following command:\nespsecure.py generate_signing_key secure_boot_signing_key.pem\n\nSee the Secure Boot section of the ESP-IDF Programmer's Guide for this version for details.",
                         "id": "SECURE_BOOT_SIGNING_KEY",
                         "name": "SECURE_BOOT_SIGNING_KEY",
                         "range": null,
@@ -4074,7 +4114,7 @@
                 ],
                 "depends_on": "SECURE_BOOTLOADER_REFLASHABLE",
                 "help": "In reflashable secure bootloader mode, a hardware key is derived from the signing key (with SHA-256) and\ncan be written to eFuse with espefuse.py.\n\nNormally this is a 256-bit key, but if 3/4 Coding Scheme is used on the device then the eFuse key is\ntruncated to 192 bits.\n\nThis configuration item doesn't change any firmware code, it only changes the size of key binary which is\ngenerated at build time.",
-                "id": "security-features-hardware-key-encoding-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-787",
+                "id": "security-features-hardware-key-encoding-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-827",
                 "name": "SECURE_BOOTLOADER_KEY_ENCODING",
                 "title": "Hardware Key Encoding",
                 "type": "choice"
@@ -4126,7 +4166,7 @@
                         ],
                         "depends_on": "SOC_FLASH_ENCRYPTION_XTS_AES_OPTIONS && SECURE_FLASH_ENC_ENABLED",
                         "help": "Size of generated XTS-AES key.\n\n- AES-128 uses a 256-bit key (32 bytes) derived from 128 bits (16 bytes) burned in half Efuse key block.\n  Internally, it calculates SHA256(128 bits)\n- AES-128 uses a 256-bit key (32 bytes) which occupies one Efuse key block.\n- AES-256 uses a 512-bit key (64 bytes) which occupies two Efuse key blocks.\n\nThis setting is ignored if either type of key is already burned to Efuse before the first boot.\nIn this case, the pre-burned key is used and no new key is generated.",
-                        "id": "security-features-enable-flash-encryption-on-boot-read-docs-first--size-of-generated-xts-aes-key-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-835",
+                        "id": "security-features-enable-flash-encryption-on-boot-read-docs-first--size-of-generated-xts-aes-key-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-875",
                         "name": "SECURE_FLASH_ENCRYPTION_KEYSIZE",
                         "title": "Size of generated XTS-AES key",
                         "type": "choice"
@@ -4156,7 +4196,7 @@
                         ],
                         "depends_on": "SECURE_FLASH_ENC_ENABLED",
                         "help": "By default Development mode is enabled which allows ROM download mode to perform flash encryption\noperations (plaintext is sent to the device, and it encrypts it internally and writes ciphertext\nto flash.) This mode is not secure, it's possible for an attacker to write their own chosen plaintext\nto flash.\n\nRelease mode should always be selected for production or manufacturing. Once enabled it's no longer\npossible for the device in ROM Download Mode to use the flash encryption hardware.\n\nWhen EFUSE_VIRTUAL is enabled, SECURE_FLASH_ENCRYPTION_MODE_RELEASE is not available.\nFor CI tests we use IDF_CI_BUILD to bypass it (\"export IDF_CI_BUILD=1\").\nWe do not recommend bypassing it for other purposes.\n\nRefer to the Flash Encryption section of the ESP-IDF Programmer's Guide for details.",
-                        "id": "security-features-enable-flash-encryption-on-boot-read-docs-first--enable-usage-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-863",
+                        "id": "security-features-enable-flash-encryption-on-boot-read-docs-first--enable-usage-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-903",
                         "name": "SECURE_FLASH_ENCRYPTION_MODE",
                         "title": "Enable usage mode",
                         "type": "choice"
@@ -4182,6 +4222,16 @@
             },
             {
                 "children": [
+                    {
+                        "children": [],
+                        "depends_on": "SECURE_BOOT_INSECURE && SECURE_BOOT_V2_ECDSA_INSECURE",
+                        "help": "ECDSA based Secure Boot V2 is not functional for certain input vectors on this SoC\nand is therefore not offered by default. Refer to the hardware errata document for\ndetails.\n\nSetting this option re-enables the ECDSA based Secure Boot V2 signing scheme despite\nthe known vulnerability. Only set this option if you fully understand the risk. RSA\nbased Secure Boot V2 is the recommended scheme on SoCs that support it.",
+                        "id": "SECURE_BOOT_V2_FORCE_ENABLE_ECDSA",
+                        "name": "SECURE_BOOT_V2_FORCE_ENABLE_ECDSA",
+                        "range": null,
+                        "title": "Force enable ECDSA based Secure Boot V2",
+                        "type": "bool"
+                    },
                     {
                         "children": [],
                         "depends_on": "(SECURE_BOOT_INSECURE || SECURE_FLASH_ENCRYPTION_MODE_DEVELOPMENT) && IDF_TARGET_ESP32",
@@ -4215,7 +4265,7 @@
                     {
                         "children": [],
                         "depends_on": "SECURE_BOOT_INSECURE && SOC_EFUSE_REVOKE_BOOT_KEY_DIGESTS",
-                        "help": "If not set (default), during startup in the app all unused digest slots will be revoked.\nTo revoke unused slot will be called esp_efuse_set_digest_revoke(num_digest) for each digest.\nRevoking unused digest slots makes ensures that no trusted keys can be added later by an attacker.\nIf set, it means that you have a plan to use unused digests slots later.\n\nNote that if you plan to enable secure boot during the first boot up, the bootloader will intentionally\nrevoke the unused digest slots while enabling secure boot, even if the above config is enabled because\nkeeping the unused key slots un-revoked would a security hazard.\nIn case for any development workflow if you need to avoid this revocation, you should enable\nsecure boot externally (host based mechanism) rather than enabling it during the boot up,\nso that the bootloader would not need to enable secure boot and thus you could avoid its revocation\nstrategy.",
+                        "help": "If not set (default), during startup in the app all unused digest slots will be revoked.\nTo revoke unused slot will be called esp_efuse_set_digest_revoke(num_digest) for each digest.\nRevoking unused digest slots makes ensures that no trusted keys can be added later by an attacker.\nIf set, it means that you have a plan to use unused digests slots later.\n\nThis config is honored both at runtime in the app and while enabling secure boot during the first\nboot up in the bootloader. When set, the unused digest slots are left un-revoked in both cases.",
                         "id": "SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS",
                         "name": "SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS",
                         "range": null,
@@ -4284,7 +4334,7 @@
                     }
                 ],
                 "depends_on": null,
-                "id": "security-features-potentially-insecure-options-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-897",
+                "id": "security-features-potentially-insecure-options-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-937",
                 "title": "Potentially insecure options",
                 "type": "menu"
             },
@@ -4345,13 +4395,13 @@
                         ],
                         "depends_on": "SECURE_FLASH_PSEUDO_ROUND_FUNC",
                         "help": "The strength of the pseudo rounds functions can be configured to low, medium and high,\neach denoting the values that would be stored in the efuses field.\nBy default the value to set to low.\n\nIt is recommended that the required strength of the pseudo rounds function should be set during the\nfirst boot itself. If your workflow needs to update the function's strength after the first boot,\nyou should enable CONFIG_SECURE_BOOT_SKIP_WRITE_PROTECTION_SCA to avoid write protecting this\nbit during the boot up for targets that support Secure Boot using ECDSA-P384.\n\nYou can configure the strength of the pseudo rounds functions according to your use cases,\nfor example, increasing the strength would provide higher security but would slow down the\nflash encryption/decryption operations.\nFor more info regarding the performance impact, please checkout the pseudo round function section of the\nsecurity guide documentation.",
-                        "id": "security-features-permanently-enable-xts-aes-s-pseudo-rounds-function-strength-of-the-pseudo-rounds-function-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-1109",
+                        "id": "security-features-permanently-enable-xts-aes-s-pseudo-rounds-function-strength-of-the-pseudo-rounds-function-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-1159",
                         "name": "SECURE_FLASH_PSEUDO_ROUND_FUNC_STRENGTH",
                         "title": "Strength of the pseudo rounds function",
                         "type": "choice"
                     }
                 ],
-                "depends_on": "SECURE_FLASH_ENC_ENABLED && SOC_FLASH_ENCRYPTION_XTS_AES_SUPPORT_PSEUDO_ROUND",
+                "depends_on": "SECURE_FLASH_ENC_ENABLED && SOC_FLASH_ENCRYPTION_XTS_AES_SUPPORT_PSEUDO_ROUND && !ESP32P4_SELECTS_REV_LESS_V3",
                 "help": "If set (default), the bootloader will permanently enable the XTS-AES peripheral's pseudo rounds function.\nNote: Enabling this config would burn an efuse.",
                 "id": "SECURE_FLASH_PSEUDO_ROUND_FUNC",
                 "name": "SECURE_FLASH_PSEUDO_ROUND_FUNC",
@@ -4414,7 +4464,7 @@
                 ],
                 "depends_on": "(SECURE_BOOT_V2_ENABLED || SECURE_FLASH_ENC_ENABLED) && !(IDF_TARGET_ESP32 && ESP32_REV_MIN_FULL < 300)",
                 "help": null,
-                "id": "security-features-uart-rom-download-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-1149",
+                "id": "security-features-uart-rom-download-mode-C:-Users-user-.platformio-packages-framework-espidf-components-bootloader-Kconfig.projbuild-1199",
                 "name": "SECURE_UART_ROM_DL_MODE",
                 "title": "UART ROM download mode",
                 "type": "choice"
@@ -5298,7 +5348,7 @@
                 ],
                 "depends_on": null,
                 "help": "This option sets compiler optimization level (gcc -O argument) for the app.\n\n- The \"Debug\" setting will add the -Og flag to CFLAGS.\n- The \"Size\" setting will add the -Os flag to CFLAGS (-Oz with Clang).\n- The \"Performance\" setting will add the -O2 flag to CFLAGS.\n- The \"None\" setting will add the -O0 flag to CFLAGS.\n\nThe \"Size\" setting cause the compiled code to be smaller and faster, but\nmay lead to difficulties of correlating code addresses to source file\nlines when debugging.\n\nThe \"Performance\" setting causes the compiled code to be larger and faster,\nbut will be easier to correlated code addresses to source file lines.\n\n\"None\" with -O0 produces compiled code without optimization.\n\nNote that custom optimization levels may be unsupported.\n\nCompiler optimization for the IDF bootloader is set separately,\nsee the BOOTLOADER_COMPILER_OPTIMIZATION setting.",
-                "id": "compiler-options-optimization-level-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-340",
+                "id": "compiler-options-optimization-level-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-338",
                 "name": "COMPILER_OPTIMIZATION",
                 "title": "Optimization Level",
                 "type": "choice"
@@ -5338,7 +5388,7 @@
                 ],
                 "depends_on": null,
                 "help": "Assertions can be:\n\n- Enabled. Failure will print verbose assertion details. This is the default.\n\n- Set to \"silent\" to save code size (failed assertions will abort() but user\n  needs to use the aborting address to find the line number with the failed assertion.)\n\n- Disabled entirely (not recommended for most configurations.) -DNDEBUG is added\n  to CPPFLAGS in this case.",
-                "id": "compiler-options-assertion-level-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-376",
+                "id": "compiler-options-assertion-level-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-374",
                 "name": "COMPILER_OPTIMIZATION_ASSERTION_LEVEL",
                 "title": "Assertion level",
                 "type": "choice"
@@ -5378,7 +5428,7 @@
                 ],
                 "depends_on": null,
                 "help": "In the soft-fp part of libgcc, riscv version is written in C,\nand handles all edge cases in IEEE754, which makes it larger\nand performance is slow.\n\nRVfplib is an optimized RISC-V library for FP arithmetic on 32-bit\ninteger processors, for single and double-precision FP.\nRVfplib is \"fast\", but it has a few exceptions from IEEE 754 compliance.",
-                "id": "compiler-options-compiler-float-lib-source-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-426",
+                "id": "compiler-options-compiler-float-lib-source-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-424",
                 "name": "COMPILER_FLOAT_LIB_FROM",
                 "title": "Compiler float lib source",
                 "type": "choice"
@@ -5491,7 +5541,7 @@
                 ],
                 "depends_on": null,
                 "help": "Stack smashing protection mode. Emit extra code to check for buffer overflows, such as stack\nsmashing attacks. This is done by adding a guard variable to functions with vulnerable objects.\nThe guards are initialized when a function is entered and then checked when the function exits.\nIf a guard check fails, program is halted. Protection has the following modes:\n\n- In NORMAL mode (GCC flag: -fstack-protector) only functions that call alloca, and functions with\n  buffers larger than 8 bytes are protected.\n\n- STRONG mode (GCC flag: -fstack-protector-strong) is like NORMAL, but includes additional functions\n  to be protected -- those that have local array definitions, or have references to local frame\n  addresses.\n\n- In OVERALL mode (GCC flag: -fstack-protector-all) all functions are protected.\n\nModes have the following impact on code performance and coverage:\n\n- performance: NORMAL > STRONG > OVERALL\n\n- coverage: NORMAL < STRONG < OVERALL\n\nThe performance impact includes increasing the amount of stack memory required for each task.",
-                "id": "compiler-options-stack-smashing-protection-mode-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-505",
+                "id": "compiler-options-stack-smashing-protection-mode-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-503",
                 "name": "COMPILER_STACK_CHECK_MODE",
                 "title": "Stack smashing protection mode",
                 "type": "choice"
@@ -5621,7 +5671,7 @@
                 ],
                 "depends_on": null,
                 "help": "Select runtime library to be used by compiler.\n- GCC toolchain supports libgcc only.\n- Clang allows to choose between libgcc or libclang_rt.\n- For host builds (\"linux\" target), uses the default library.",
-                "id": "compiler-options-compiler-runtime-library-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-623",
+                "id": "compiler-options-compiler-runtime-library-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-621",
                 "name": "COMPILER_RT_LIB",
                 "title": "Compiler runtime library",
                 "type": "choice"
@@ -5661,7 +5711,7 @@
                 ],
                 "depends_on": "!IDF_TARGET_LINUX",
                 "help": "If the linker finds orphan sections, it attempts to place orphan sections after sections of the same\nattribute such as code vs data, loadable vs non-loadable, etc.\nThat means that orphan sections could placed between sections defined in IDF linker scripts.\nThis could lead to corruption of the binary image. Configure the linker action here.",
-                "id": "compiler-options-orphan-sections-handling-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-651",
+                "id": "compiler-options-orphan-sections-handling-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-649",
                 "name": "COMPILER_ORPHAN_SECTIONS",
                 "title": "Orphan sections handling",
                 "type": "choice"
@@ -5678,7 +5728,7 @@
             }
         ],
         "depends_on": null,
-        "id": "compiler-options-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-338",
+        "id": "compiler-options-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-336",
         "title": "Compiler options",
         "type": "menu"
     },
@@ -7914,12 +7964,12 @@
                     },
                     {
                         "children": [],
-                        "depends_on": "SOC_DEBUG_HAVE_OCD_STUB_BINS",
-                        "help": "OpenOCD uses stub code to access flash during programming or when inserting and removing\nSW flash breakpoints.\nTo execute stub code, OpenOCD allocates memory on the target device, backs up the existing memory,\nloads the stub binary, runs the binary, and then restores the original memory.\nThis process can be time-consuming, especially when using USB serial JTAG.\nBy enabling this option, 8K of memory in RAM will be preallocated with the stub code,\neliminating the need to back up and restore the memory region.",
+                        "depends_on": "SOC_DEBUG_HAVE_OCD_STUB_BINS && (!IDF_TARGET_ESP32P4 || ESP32P4_SELECTS_REV_LESS_V3 || CACHE_L2_CACHE_512KB)",
+                        "help": "OpenOCD uses stub code to access flash during programming or when inserting and removing\nSW flash breakpoints.\nTo execute stub code, OpenOCD allocates memory on the target device, backs up the existing memory,\nloads the stub binary, runs the binary, and then restores the original memory.\nThis process can be time-consuming, especially when using USB serial JTAG.\nBy enabling this option, 12K of memory in RAM will be preallocated with the stub code,\neliminating the need to back up and restore the memory region.\n\nThe stub binaries are prebuilt and linked to run at the start of IRAM (_iram_start).\nOn ESP32-P4 rev >= v3, _iram_start is 0x4FF00000 + L2 cache size, so it only matches the\nstub's link address (0x4FF80000) when the L2 cache is 512KB. This option is therefore\nonly available on ESP32-P4 rev >= v3 when CACHE_L2_CACHE_512KB is selected. Earlier P4\nrevisions and other targets place _iram_start at a fixed address and are not affected.",
                         "id": "ESP_DEBUG_INCLUDE_OCD_STUB_BINS",
                         "name": "ESP_DEBUG_INCLUDE_OCD_STUB_BINS",
                         "range": null,
-                        "title": "Preload OpenOCD stub binaries to speed up debugging. 8K memory will be reserved",
+                        "title": "Preload OpenOCD stub binaries to speed up debugging. 12K memory will be reserved",
                         "type": "bool"
                     },
                     {
@@ -7957,7 +8007,7 @@
                         ],
                         "depends_on": null,
                         "help": "Interrupt level to use for Interrupt Watchdog, IPC_ISR and other system checks.",
-                        "id": "component-config-esp-system-settings-interrupt-level-to-use-for-interrupt-watchdog-and-other-system-checks-C:-Users-user-.platformio-packages-framework-espidf-components-esp_system-Kconfig-605",
+                        "id": "component-config-esp-system-settings-interrupt-level-to-use-for-interrupt-watchdog-and-other-system-checks-C:-Users-user-.platformio-packages-framework-espidf-components-esp_system-Kconfig-612",
                         "name": "ESP_SYSTEM_CHECK_INT_LEVEL",
                         "title": "Interrupt level to use for Interrupt Watchdog and other system checks",
                         "type": "choice"
@@ -8065,7 +8115,7 @@
                     }
                 ],
                 "depends_on": null,
-                "id": "component-config-ipc-inter-processor-call--C:-Users-user-.platformio-packages-framework-espidf-components-esp_system-Kconfig-655",
+                "id": "component-config-ipc-inter-processor-call--C:-Users-user-.platformio-packages-framework-espidf-components-esp_system-Kconfig-662",
                 "title": "IPC (Inter-Processor Call)",
                 "type": "menu"
             },
@@ -8545,11 +8595,11 @@
                             {
                                 "children": [],
                                 "depends_on": "!FREERTOS_SMP",
-                                "help": "If enabled, assert that when a mutex semaphore is given, the task giving the semaphore is the task\nwhich is currently holding the mutex.",
+                                "help": null,
                                 "id": "FREERTOS_CHECK_MUTEX_GIVEN_BY_OWNER",
                                 "name": "FREERTOS_CHECK_MUTEX_GIVEN_BY_OWNER",
                                 "range": null,
-                                "title": "Check that mutex semaphore is given by owner task",
+                                "title": null,
                                 "type": "bool"
                             },
                             {
@@ -8650,7 +8700,7 @@
                                 ],
                                 "depends_on": null,
                                 "help": "FreeRTOS needs a timer with an associated interrupt to use as the main tick source to increase\ncounters, run timers and do pre-emptive multitasking with. There are multiple timers available to do\nthis, with different interrupt priorities.",
-                                "id": "component-config-freertos-port-tick-timer-source-xtensa-only--C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-486",
+                                "id": "component-config-freertos-port-tick-timer-source-xtensa-only--C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-483",
                                 "name": "FREERTOS_CORETIMER",
                                 "title": "Tick timer source (Xtensa Only)",
                                 "type": "choice"
@@ -8700,7 +8750,7 @@
                                 ],
                                 "depends_on": "FREERTOS_GENERATE_RUN_TIME_STATS",
                                 "help": "Choose the clock source for FreeRTOS run time stats. Options are CPU0's CPU Clock or the ESP Timer.\nBoth clock sources are 32 bits. The CPU Clock can run at a higher frequency hence provide a finer\nresolution but will overflow much quicker. Note that run time stats are only valid until the clock\nsource overflows.",
-                                "id": "component-config-freertos-port-choose-the-clock-source-for-run-time-stats-C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-530",
+                                "id": "component-config-freertos-port-choose-the-clock-source-for-run-time-stats-C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-527",
                                 "name": "FREERTOS_RUN_TIME_STATS_CLK",
                                 "title": "Choose the clock source for run time stats",
                                 "type": "choice"
@@ -8756,7 +8806,7 @@
                             }
                         ],
                         "depends_on": null,
-                        "id": "component-config-freertos-extra-C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-586",
+                        "id": "component-config-freertos-extra-C:-Users-user-.platformio-packages-framework-espidf-components-freertos-Kconfig-583",
                         "title": "Extra",
                         "type": "menu"
                     },
@@ -9721,7 +9771,7 @@
                     },
                     {
                         "children": [],
-                        "depends_on": "ESP_ROM_HAS_SUBOPTIMAL_NEWLIB_ON_MISALIGNED_MEMORY",
+                        "depends_on": "ESP_ROM_HAS_SUBOPTIMAL_NEWLIB_ON_MISALIGNED_MEMORY && !(IDF_TARGET_ESP32C5 && ESP32C5_REV_MIN_FULL >= 103)",
                         "help": "Enables performance-optimized implementations of memory and string functions\nwhen handling misaligned memory.\n\nRequire approximately 800\u20131000 bytes of IRAM.\n\nOptimized functions include:\n    - memcpy\n    - memset\n    - memmove\n    - str[n]cpy\n    - str[n]cmp",
                         "id": "LIBC_OPTIMIZED_MISALIGNED_ACCESS",
                         "name": "LIBC_OPTIMIZED_MISALIGNED_ACCESS",
@@ -10176,7 +10226,7 @@
                     },
                     {
                         "children": [],
-                        "depends_on": "IDF_TARGET_ESP32 && !APP_BUILD_TYPE_PURE_RAM_APP",
+                        "depends_on": "IDF_TARGET_ESP32 && !CONFIG_APP_BUILD_TYPE_RAM && !APP_BUILD_TYPE_PURE_RAM_APP",
                         "help": "Each SPI bus needs a lock for arbitration among devices. This allows multiple\ndevices on a same bus, but may reduce the speed of esp_flash driver access to the\nmain flash chip.\n\nIf you only need to use esp_flash driver to access the main flash chip, disable\nthis option, and the lock will be bypassed on SPI1 bus. Otherwise if extra devices\nare needed to attach to SPI1 bus, enable this option.",
                         "id": "SPI_FLASH_SHARE_SPI1_BUS",
                         "name": "SPI_FLASH_SHARE_SPI1_BUS",
@@ -10424,7 +10474,7 @@
             }
         ],
         "depends_on": null,
-        "id": "component-config-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-681",
+        "id": "component-config-C:-Users-user-.platformio-packages-framework-espidf-Kconfig-679",
         "title": "Component config",
         "type": "menu"
     },

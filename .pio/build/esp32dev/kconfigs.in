@@ -67,6 +67,7 @@ source "C:/Users/user/.platformio/packages/framework-espidf/components/nvs_sec_p
 source "C:/Users/user/.platformio/packages/framework-espidf/components/openthread/Kconfig"
 source "C:/Users/user/.platformio/packages/framework-espidf/components/protocomm/Kconfig"
 source "C:/Users/user/.platformio/packages/framework-espidf/components/pthread/Kconfig"
+source "C:/Users/user/.platformio/packages/framework-espidf/components/sdmmc/Kconfig"
 source "C:/Users/user/.platformio/packages/framework-espidf/components/soc/Kconfig"
 source "C:/Users/user/.platformio/packages/framework-espidf/components/spi_flash/Kconfig"
 source "C:/Users/user/.platformio/packages/framework-espidf/components/spiffs/Kconfig"

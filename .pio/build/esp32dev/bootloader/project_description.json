@@ -11,7 +11,7 @@
     "app_elf":            "bootloader.elf",
     "app_bin":            "bootloader.bin",
     "build_type":         "flash_app",
-    "git_revision":       "5.5.4",
+    "git_revision":       "5.5.6.261115",
     "target":             "esp32",
     "rev":                "0",
     "min_rev":            "0",
@@ -411,8 +411,8 @@
             "prefix": "idf",
             "dir": "C:/Users/user/.platformio/packages/framework-espidf/components/bt",
             "lib": "__idf_bt",
-            "reqs": [ "esp_timer", "esp_wifi" ],
-            "priv_reqs": [ "nvs_flash", "soc", "esp_pm", "esp_phy", "esp_coex", "mbedtls", "esp_driver_uart", "vfs", "esp_ringbuf", "esp_driver_spi", "esp_driver_gpio", "esp_gdbstub" ],
+            "reqs": [ "esp_timer", "esp_wifi", "esp_driver_spi", "esp_driver_gpio" ],
+            "priv_reqs": [ "nvs_flash", "soc", "esp_hw_support", "esp_pm", "esp_phy", "esp_coex", "mbedtls", "esp_driver_uart", "vfs", "esp_ringbuf", "esp_gdbstub" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
             "include_dirs": []
@@ -651,7 +651,7 @@
             "prefix": "idf",
             "dir": "C:/Users/user/.platformio/packages/framework-espidf/components/esp_driver_isp",
             "lib": "__idf_esp_driver_isp",
-            "reqs": [ "esp_mm" ],
+            "reqs": [ "esp_hw_support", "esp_mm" ],
             "priv_reqs": [ "esp_driver_gpio" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
@@ -832,7 +832,7 @@
             "dir": "C:/Users/user/.platformio/packages/framework-espidf/components/esp_driver_twai",
             "lib": "__idf_esp_driver_twai",
             "reqs": [],
-            "priv_reqs": [ "esp_driver_gpio", "esp_pm" ],
+            "priv_reqs": [ "esp_driver_gpio", "esp_pm", "esp_timer" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
             "include_dirs": [ "include" ]
@@ -1087,7 +1087,7 @@
             "priv_reqs": [ "heap", "spi_flash", "esp_mm", "bootloader_support", "esp_driver_spi", "esp_driver_gpio" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
-            "include_dirs": [ "include" ]
+            "include_dirs": [ "include", "device/include" ]
         },
         "esp_ringbuf": {
             "alias": "idf::esp_ringbuf",
@@ -1180,7 +1180,7 @@
             "dir": "C:/Users/user/.platformio/packages/framework-espidf/components/esp_wifi",
             "lib": "__idf_esp_wifi",
             "reqs": [ "esp_event", "esp_phy", "esp_netif" ],
-            "priv_reqs": [ "esptool_py", "esp_pm", "esp_timer", "nvs_flash", "wpa_supplicant", "hal", "lwip", "esp_coex" ],
+            "priv_reqs": [ "esptool_py", "esp_pm", "esp_timer", "nvs_flash", "efuse", "wpa_supplicant", "hal", "lwip", "esp_coex" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
             "include_dirs": [ "include", "include/local", "wifi_apps/include", "wifi_apps/nan_app/include" ]
@@ -1408,7 +1408,7 @@
             "dir": "C:/Users/user/.platformio/packages/framework-espidf/components/openthread",
             "lib": "__idf_openthread",
             "reqs": [ "esp_netif", "lwip", "esp_driver_uart", "driver" ],
-            "priv_reqs": [ "console", "esp_coex", "esp_event", "esp_partition", "esp_timer", "ieee802154", "mbedtls", "nvs_flash" ],
+            "priv_reqs": [ "console", "esp_coex", "esp_event", "esp_partition", "esp_timer", "ieee802154", "mbedtls", "nvs_flash", "esp_psram" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
             "include_dirs": []
