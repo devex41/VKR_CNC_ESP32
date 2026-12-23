@@ -43,6 +43,7 @@ void LinearEncoder::samplerCallback(void *)
             pcnt_unit_get_count(e->_unit, &raw);
             const uint32_t t = (uint32_t)esp_timer_get_time();
             e->_trk.update(raw, t);
+            e->_cap.push(e->_trk.pos, t);
             e->_t_us = t;
             e->_pos_raw = e->_trk.pos; /* одиночная 32-битная запись */
         }
@@ -222,6 +223,7 @@ void LinearEncoder::end()
         if (s_enc[i] == this) s_enc[i] = nullptr;
     }
     _running = false;
+    _cap.stop();
     portEXIT_CRITICAL(&s_lock);
 
     if (--s_count == 0) esp_timer_stop(s_timer);
@@ -268,6 +270,44 @@ LinearEncoder::Snapshot LinearEncoder::snapshot() const
     s.t_us           = _t_us;
     portEXIT_CRITICAL(&s_lock);
     return s;
+}
+
+esp_err_t LinearEncoder::startCapture(LeSample *buf, uint32_t capacity, int32_t trigger_counts, uint32_t pretrigger)
+{
+    if (!_running) return ESP_ERR_INVALID_STATE;
+    if (!buf || capacity < 2 || trigger_counts < 0) return ESP_ERR_INVALID_ARG;
+    portENTER_CRITICAL(&s_lock);
+    _cap.arm(buf, capacity, trigger_counts, pretrigger, _trk.pos, _t_us);
+    portEXIT_CRITICAL(&s_lock);
+    return ESP_OK;
+}
+
+void LinearEncoder::stopCapture()
+{
+    portENTER_CRITICAL(&s_lock);
+    _cap.stop();
+    portEXIT_CRITICAL(&s_lock);
+}
+
+bool LinearEncoder::captureTriggered() const
+{
+    portENTER_CRITICAL(&s_lock);
+    const bool r = _cap.triggered();
+    portEXIT_CRITICAL(&s_lock);
+    return r;
+}
+
+bool LinearEncoder::captureDone() const
+{
+    portENTER_CRITICAL(&s_lock);
+    const bool r = _cap.done();
+    portEXIT_CRITICAL(&s_lock);
+    return r;
+}
+
+int32_t LinearEncoder::captureStartCounts() const
+{
+    return (int32_t)((uint32_t)_cap.firstPos() - (uint32_t)_origin);
 }
 
 int32_t LinearEncoder::maxStepCounts() const

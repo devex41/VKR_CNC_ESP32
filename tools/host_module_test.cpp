@@ -198,6 +198,46 @@ int main()
       CHECK(floating_calls == 2, "floating calls %d", floating_calls); e[0].end(); }
     CHECK(timer_obj.running == false, "timer");
 
+    // запись для анализа резонансов: триггер, предыстория, точное восстановление траектории
+    {
+        static LeSample buf[1000];
+        CHECK(e[0].startCapture(buf, 1000, 10, 100) == ESP_ERR_INVALID_STATE, "capture on stopped");
+        CHECK(LinearEncoder::setSamplePeriodUs(250) == ESP_OK && e[0].begin(config()) == ESP_OK, "begin");
+        move(500); advance(250); e[0].zero();
+        CHECK(e[0].startCapture(nullptr, 10, 1, 0) == ESP_ERR_INVALID_ARG, "null buf");
+        CHECK(e[0].startCapture(buf, 1000, 10, 100) == ESP_OK, "arm");
+        advance(250 * 3000);
+        CHECK(!e[0].captureTriggered() && !e[0].captureDone(), "no motion, no trigger");
+        static int truth[2000]; int n = 0, p = 0;
+        while (!e[0].captureDone() && n < 2000) {
+            const int step = (n / 40) % 2 ? -3 : 7;       // колебания
+            move(step); p += step; advance(250); truth[n++] = p;
+        }
+        const LeCapture &c = e[0].capture();
+        CHECK(e[0].captureDone() && c.size() == 1000, "done, size %u", c.size());
+        // до срабатывания 100 отсчётов (99 покоя + сработавший), дальше 900 движения
+        int pos = e[0].captureStartCounts(), bad = 0; uint32_t t_us = 0;
+        for (uint32_t i = 0; i < c.size(); i++) {
+            if (i) { pos += c.at(i).dpos; t_us += c.at(i).dt_us; }
+            const int k = (int)i - 98;                    // сдвиг на 10 достигнут на 2-м шаге
+            bad += pos != (k < 0 ? 0 : truth[k]);
+        }
+        CHECK(bad == 0, "reconstruction: %d mismatches", bad);
+        CHECK(t_us == 999 * 250, "time axis %u", t_us);
+        move(100); advance(2500);
+        CHECK(c.size() == 1000 && e[0].captureDone(), "frozen after done");
+
+        CHECK(e[0].startCapture(buf, 50, 0, 0) == ESP_OK, "immediate");
+        advance(250);
+        CHECK(e[0].captureTriggered(), "trigger 0");
+        stall(100000);                                    // пауза длиннее 65.5 мс видна как 65535
+        advance(250 * 60);
+        bool gap = false;
+        for (uint32_t i = 1; i < e[0].capture().size(); i++) gap |= e[0].capture().at(i).dt_us == 65535;
+        CHECK(e[0].captureDone() && gap, "gap marker");
+        e[0].stopCapture(); e[0].end();
+    }
+
     CHECK(fake_lock_depth == 0, "unbalanced lock %d", fake_lock_depth);
     printf(fails ? "\nMODULE TESTS FAILED (%d)\n" : "\nMODULE TESTS PASSED\n", fails);
     return fails ? 1 : 0;

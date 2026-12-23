@@ -1,4 +1,8 @@
-/* Демо для отдельного проекта ESP-IDF: замер нагрузки опроса, затем положение и скорость по serial. */
+/*
+ * Демо для отдельного проекта ESP-IDF: замер нагрузки опроса, затем положение и скорость по serial.
+ * Как только каретка сдвинулась, ~4 с пишется каждый опрос (250 мкс) и выгружается блоком
+ * "# capture begin ... # capture end" - его разбирает tools/analyze_capture.py.
+ */
 #include <inttypes.h>
 #include <stdio.h>
 #include "esp_timer.h"
@@ -10,6 +14,14 @@
 #define ENC_GPIO_B 33
 
 #define DEMO_LOAD_TEST 1 /* 0 - не мерить нагрузку при старте */
+
+#define CAPTURE_SAMPLES 16384 /* 4 байта на отсчёт; 16384 x 250 мкс = 4.1 с */
+#define CAPTURE_PRETRIGGER 2048 /* из них до начала движения (0.5 с) */
+#ifndef CAPTURE_TRIGGER_COUNTS
+#define CAPTURE_TRIGGER_COUNTS 50 /* начать запись при сдвиге на 50 мкм */
+#endif
+
+static LeSample s_capture[CAPTURE_SAMPLES];
 
 static LinearEncoder s_x;
 
@@ -72,6 +84,32 @@ static void load_test()
 }
 #endif
 
+static void dump_capture()
+{
+    const LeCapture &c = s_x.capture();
+    uint32_t gaps = 0;
+    for (uint32_t i = 1; i < c.size(); i++) gaps += c.at(i).dt_us == 65535;
+
+    printf("# capture begin n=%" PRIu32 " um_per_count=%.4f gaps=%" PRIu32 "\n", c.size(), s_x.umPerCount(), gaps);
+    printf("# t_us,pos_counts\n");
+    uint32_t t = 0;
+    int32_t pos = s_x.captureStartCounts();
+    for (uint32_t i = 0; i < c.size(); i++) {
+        if (i) {
+            t += c.at(i).dt_us;
+            pos += c.at(i).dpos;
+        }
+        printf("C,%" PRIu32 ",%" PRId32 "\n", t, pos);
+        if (i % 512 == 511) vTaskDelay(1); /* дать поработать idle (watchdog) */
+    }
+    printf("# capture end\n");
+}
+
+static void arm_capture()
+{
+    ESP_ERROR_CHECK(s_x.startCapture(s_capture, CAPTURE_SAMPLES, CAPTURE_TRIGGER_COUNTS, CAPTURE_PRETRIGGER));
+}
+
 extern "C" void app_main(void)
 {
 #if DEMO_LOAD_TEST
@@ -81,8 +119,19 @@ extern "C" void app_main(void)
 
     printf("# zero is here\n");
     printf("# pos_um,pos_mm,speed_mm_s\n");
+    arm_capture();
     for (uint32_t i = 1;; i++) {
         vTaskDelay(pdMS_TO_TICKS(20));
+        if (s_x.captureTriggered()) { /* на время записи и выгрузки обычный вывод молчит */
+            printf("# capturing...\n");
+            while (!s_x.captureDone()) vTaskDelay(pdMS_TO_TICKS(50));
+            dump_capture();
+            vTaskDelay(pdMS_TO_TICKS(2000));
+            arm_capture();
+            printf("# ready for next capture\n");
+            LinearEncoder::samplerStats(true);
+            continue;
+        }
         const LinearEncoder::Snapshot s = s_x.snapshot();
         printf("%.1f,%.3f,%.4f\n",
                s.counts * s_x.umPerCount(),

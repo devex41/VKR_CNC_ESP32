@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include "driver/pulse_cnt.h"
 #include "esp_err.h"
+#include "linear_encoder_capture.h"
 #include "linear_encoder_tracker.h"
 
 /* ------- Общие настройки (-D...) ------- */
@@ -85,6 +86,15 @@ public:
     float speedUmPerS() const { return speedUmPerS(snapshot()); }
     float speedMmPerS() const { return speedUmPerS() * 0.001f; }
 
+    /* ---- запись каждого опроса (резонансы); буфер принадлежит вызывающему ---- */
+    /* Начать запись, когда положение уйдёт на trigger_counts (0 - со следующего опроса). */
+    esp_err_t startCapture(LeSample *buf, uint32_t capacity, int32_t trigger_counts, uint32_t pretrigger);
+    void stopCapture(); /* после возврата буфер больше не пишется */
+    bool captureTriggered() const;
+    bool captureDone() const;
+    const LeCapture &capture() const { return _cap; } /* читать только после captureDone() */
+    int32_t captureStartCounts() const;               /* положение первого отсчёта относительно zero() */
+
     /* Наибольшее приращение между опросами с begin(); потеря счёта - от LE_PCNT_LIMIT/2. */
     int32_t maxStepCounts() const;
 
@@ -105,6 +115,7 @@ private:
     LinearEncoderConfig _cfg;
     bool _running = false;
     EncoderTracker _trk; /* под общим спинлоком */
+    LeCapture _cap;      /* под общим спинлоком, после done() только чтение */
     uint32_t _t_us = 0;  /* время последнего опроса, под спинлоком */
 
     pcnt_unit_handle_t _unit = nullptr;
