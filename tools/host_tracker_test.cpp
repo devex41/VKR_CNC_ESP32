@@ -24,7 +24,7 @@ int main()
     // 1) Случайное движение, смены направления, до 300 отсчётов за выборку
     {
         SimPcnt p; EncoderTracker t; int64_t truth = 0; uint32_t now = 123456;
-        t.reset(p.c, now, LIMIT, 200);
+        t.reset(p.c, now, LIMIT, 20000);
         srand(1);
         int bad = 0;
         for (long i = 0; i < 20000000; i++) {
@@ -42,7 +42,7 @@ int main()
     // 2) Предел применимости: 14999 за выборку - ок, 15001 - ломается (документированное ограничение)
     for (int rate : {14999, 15001}) {
         SimPcnt p; EncoderTracker t; int64_t truth = 0; uint32_t now = 0;
-        t.reset(p.c, now, LIMIT, 10);
+        t.reset(p.c, now, LIMIT, 1000);
         int bad = 0;
         for (int i = 0; i < 1000; i++) {
             for (int k = 0; k < rate; k++) p.step(1);
@@ -54,10 +54,10 @@ int main()
         else CHECK(bad > 0, "rate %d should break", rate);
     }
 
-    // 3) Скорость: 0.5 отсчёта/мкс = 500000 отсчётов/с, окно 20 мс (200 выборок по 100 мкс)
+    // 3) Скорость: 0.5 отсчёта/мкс = 500000 отсчётов/с, окно 20 мс (опрос 100 мкс)
     {
         SimPcnt p; EncoderTracker t; uint32_t now = 1000;
-        t.reset(p.c, now, LIMIT, 200);
+        t.reset(p.c, now, LIMIT, 20000);
         double err_max = 0;
         for (int i = 1; i <= 5000; i++) {
             for (int k = 0; k < 50; k++) p.step(1);     // 50 отсчётов за 100 мкс
@@ -74,7 +74,7 @@ int main()
     // 4) Разгон/реверс: скорость меняет знак
     {
         SimPcnt p; EncoderTracker t; uint32_t now = 0;
-        t.reset(p.c, now, LIMIT, 100);
+        t.reset(p.c, now, LIMIT, 10000);
         for (int i = 0; i < 500; i++) { for (int k = 0; k < 20; k++) p.step(1);  now += 100; t.update(p.c, now); }
         double v1 = (double)t.d_win * 1e6 / t.dt_win;
         for (int i = 0; i < 500; i++) { for (int k = 0; k < 20; k++) p.step(-1); now += 100; t.update(p.c, now); }
@@ -86,13 +86,54 @@ int main()
     // 5) Переполнение int32 положения и uint32 времени не ломает скорость и приращения
     {
         SimPcnt p; EncoderTracker t; uint32_t now = 0xFFFFFF00u;       // время вот-вот переполнится
-        t.reset(p.c, now, LIMIT, 50);
+        t.reset(p.c, now, LIMIT, 5000);
         t.pos = 0x7FFFFF00;                                            // положение вот-вот переполнится
         for (int i = 0; i < 400; i++) t.pos_hist[i & LE_HIST_MASK] = t.pos;
         double v = 0;
         for (int i = 0; i < 400; i++) { for (int k = 0; k < 10; k++) p.step(1); now += 100; t.update(p.c, now); v = (double)t.d_win * 1e6 / t.dt_win; }
         printf("wraparound: pos=%d now=%u speed=%.0f counts/s (ожидается 100000)\n", t.pos, now, v);
         CHECK(fabs(v - 100000) < 1, "wraparound speed wrong");
+    }
+
+    // 6) Разные периоды опроса с дрожанием +-30%: окно остаётся ~20 мс, скорость точная
+    for (uint32_t period : {50u, 100u, 250u, 1000u, 5000u}) {
+        SimPcnt p; EncoderTracker t; uint32_t now = 0, frac = 0;
+        t.reset(p.c, now, LIMIT, 20000);
+        double err_max = 0; uint32_t win_min = 0xFFFFFFFFu, win_max = 0;
+        srand(2);
+        while (now < 500000) {
+            uint32_t dt = period * 7 / 10 + rand() % (period * 6 / 10 + 1);
+            now += dt; frac += dt;
+            for (; frac >= 10; frac -= 10) p.step(1);      // 100000 отсчётов/с
+            t.update(p.c, now);
+            if (now > 100000) {
+                err_max = fmax(err_max, fabs((double)t.d_win * 1e6 / t.dt_win - 100000.0));
+                if (t.dt_win < win_min) win_min = t.dt_win;
+                if (t.dt_win > win_max) win_max = t.dt_win;
+            }
+        }
+        printf("period %u us: window %u..%u us, speed max error %.0f counts/s\n", period, win_min, win_max, err_max);
+        CHECK(win_min >= 20000 && win_max <= 20000 + 625 + 3 * period, "window out of range at %u", period);
+        CHECK(err_max <= 100.0, "speed error at period %u", period);   // +-1 отсчёт на 20 мс = 50
+    }
+
+    // 7) Пауза опроса длиннее окна: счёт и средняя скорость верны; peek() не меняет состояние
+    {
+        SimPcnt p; EncoderTracker t; uint32_t now = 0;
+        t.reset(p.c, now, LIMIT, 20000);
+        for (int i = 0; i < 400; i++) { for (int k = 0; k < 25; k++) p.step(1); now += 250; t.update(p.c, now); }
+        for (int k = 0; k < 14000; k++) p.step(1);
+        now += 140000;
+        const int32_t before = t.pos;
+        CHECK(t.peek(p.c) == 24000, "peek=%d", t.peek(p.c));
+        CHECK(t.pos == before, "peek must not change state");
+        t.update(p.c, now);
+        CHECK(t.pos == 24000, "pos after stall = %d", t.pos);
+        CHECK(t.max_abs_d == 14000, "max step = %d", t.max_abs_d);
+        // окно начинается с последней записи истории до паузы (не позже неё на шаг + период)
+        CHECK(t.dt_win >= 140000 && t.dt_win <= 140000 + 625 + 250 &&
+              t.d_win == 14000 + (int32_t)(t.dt_win - 140000) / 10,
+              "window after stall: %d / %u", t.d_win, t.dt_win);
     }
 
     printf(fails ? "\nTESTS FAILED (%d)\n" : "\nALL TESTS PASSED\n", fails);

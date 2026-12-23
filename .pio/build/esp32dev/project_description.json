@@ -1,7 +1,7 @@
 {
     "version":            "1.2",
     "project_name":       "linear_encoder",
-    "project_version":    "b413fea-dirty",
+    "project_version":    "36ed3ea-dirty",
     "project_path":       "C:/Users/user/Desktop/Projects/VKR_CNC_ESP32",
     "idf_path":           "C:/Users/user/.platformio/packages/framework-espidf",
     "build_dir":          "C:/Users/user/Desktop/Projects/VKR_CNC_ESP32/.pio/build/esp32dev",
