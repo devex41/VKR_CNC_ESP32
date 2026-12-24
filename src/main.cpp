@@ -15,7 +15,7 @@
 
 #define DEMO_LOAD_TEST 1 /* 0 - не мерить нагрузку при старте */
 
-#define CAPTURE_SAMPLES 16384 /* 4 байта на отсчёт; 16384 x 250 мкс = 4.1 с */
+#define CAPTURE_SAMPLES 16384   /* 4 байта на отсчёт; 16384 x 250 мкс = 4.1 с */
 #define CAPTURE_PRETRIGGER 2048 /* из них до начала движения (0.5 с) */
 #ifndef CAPTURE_TRIGGER_COUNTS
 #define CAPTURE_TRIGGER_COUNTS 50 /* начать запись при сдвиге на 50 мкм */
@@ -28,8 +28,8 @@ static LinearEncoder s_x;
 static LinearEncoderConfig demo_config()
 {
     LinearEncoderConfig cfg;
-    cfg.pin_a        = ENC_GPIO_A;
-    cfg.pin_b        = ENC_GPIO_B;
+    cfg.pin_a = ENC_GPIO_A;
+    cfg.pin_b = ENC_GPIO_B;
     cfg.um_per_count = 1.0f; /* 1000 отсчётов = 1 мм */
     return cfg;
 }
@@ -48,13 +48,14 @@ static uint32_t spin_for_ms(uint32_t ms)
 {
     const int64_t end = esp_timer_get_time() + (int64_t)ms * 1000;
     uint32_t n = 0;
-    while (esp_timer_get_time() < end) n++;
+    while (esp_timer_get_time() < end)
+        n++;
     return n;
 }
 
 static void load_test()
 {
-    static LinearEncoder enc[LE_MAX_ENCODERS]; /* все на одних пинах: имитация нагрузки нескольких осей */
+    static LinearEncoder enc[LE_MAX_ENCODERS];               /* все на одних пинах: имитация нагрузки нескольких осей */
     static const uint32_t periods[] = {1000, 500, 250, 100}; /* по убыванию периода */
     static const int counts[] = {1, LE_MAX_ENCODERS};
 
@@ -62,9 +63,12 @@ static void load_test()
     const uint32_t base = spin_for_ms(500);
     printf("# load test: encoders, period_us -> load of CPU0\n");
 
-    for (int n : counts) {
-        for (int i = 0; i < n; i++) ESP_ERROR_CHECK(enc[i].begin(demo_config()));
-        for (uint32_t p : periods) {
+    for (int n : counts)
+    {
+        for (int i = 0; i < n; i++)
+            ESP_ERROR_CHECK(enc[i].begin(demo_config()));
+        for (uint32_t p : periods)
+        {
             ESP_ERROR_CHECK(LinearEncoder::setSamplePeriodUs(p));
             vTaskDelay(pdMS_TO_TICKS(20));
             LinearEncoder::samplerStats(true);
@@ -73,12 +77,14 @@ static void load_test()
             printf("# load n=%d period=%" PRIu32 ": %.1f %%\n", n, p, load);
             print_stats("jitter");
             vTaskDelay(pdMS_TO_TICKS(20)); /* дать поработать idle (watchdog) */
-            if (load > 35.0f) { /* ещё более короткий период может занять всё ядро */
+            if (load > 35.0f)
+            { /* ещё более короткий период может занять всё ядро */
                 printf("# load too high, shorter periods skipped\n");
                 break;
             }
         }
-        for (int i = 0; i < n; i++) enc[i].end();
+        for (int i = 0; i < n; i++)
+            enc[i].end();
     }
     ESP_ERROR_CHECK(LinearEncoder::setSamplePeriodUs(LE_SAMPLE_PERIOD_US));
 }
@@ -88,19 +94,23 @@ static void dump_capture()
 {
     const LeCapture &c = s_x.capture();
     uint32_t gaps = 0;
-    for (uint32_t i = 1; i < c.size(); i++) gaps += c.at(i).dt_us == 65535;
+    for (uint32_t i = 1; i < c.size(); i++)
+        gaps += c.at(i).dt_us == 65535;
 
     printf("# capture begin n=%" PRIu32 " um_per_count=%.4f gaps=%" PRIu32 "\n", c.size(), s_x.umPerCount(), gaps);
     printf("# t_us,pos_counts\n");
     uint32_t t = 0;
     int32_t pos = s_x.captureStartCounts();
-    for (uint32_t i = 0; i < c.size(); i++) {
-        if (i) {
+    for (uint32_t i = 0; i < c.size(); i++)
+    {
+        if (i)
+        {
             t += c.at(i).dt_us;
             pos += c.at(i).dpos;
         }
         printf("C,%" PRIu32 ",%" PRId32 "\n", t, pos);
-        if (i % 512 == 511) vTaskDelay(1); /* дать поработать idle (watchdog) */
+        if (i % 512 == 511)
+            vTaskDelay(1); /* дать поработать idle (watchdog) */
     }
     printf("# capture end\n");
 }
@@ -120,11 +130,14 @@ extern "C" void app_main(void)
     printf("# zero is here\n");
     printf("# pos_um,pos_mm,speed_mm_s\n");
     arm_capture();
-    for (uint32_t i = 1;; i++) {
+    for (uint32_t i = 1;; i++)
+    {
         vTaskDelay(pdMS_TO_TICKS(20));
-        if (s_x.captureTriggered()) { /* на время записи и выгрузки обычный вывод молчит */
+        if (s_x.captureTriggered())
+        { /* на время записи и выгрузки обычный вывод молчит */
             printf("# capturing...\n");
-            while (!s_x.captureDone()) vTaskDelay(pdMS_TO_TICKS(50));
+            while (!s_x.captureDone())
+                vTaskDelay(pdMS_TO_TICKS(50));
             dump_capture();
             vTaskDelay(pdMS_TO_TICKS(2000));
             arm_capture();
@@ -137,7 +150,8 @@ extern "C" void app_main(void)
                s.counts * s_x.umPerCount(),
                s_x.countsToMm(s.counts),
                s_x.speedMmPerS(s));
-        if (i % 250 == 0) { /* примерно раз в 5 с */
+        if (i % 250 == 0)
+        { /* примерно раз в 5 с */
             print_stats("stat");
             printf("# max_step=%" PRId32 " counts (lost if >= %d)\n", s_x.maxStepCounts(), LE_PCNT_LIMIT / 2);
         }
